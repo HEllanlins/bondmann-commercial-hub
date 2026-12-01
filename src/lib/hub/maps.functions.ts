@@ -21,8 +21,9 @@ async function cached(admin: SupabaseClient<Database>, provider: string, url: st
   const { data: claimed, error } = await admin.rpc('claim_map_provider', { _provider: provider });
   if (error || !claimed) throw new Error('O serviço público está ocupado. Aguarde alguns segundos e tente novamente.');
   try {
-    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(25000), headers: { 'User-Agent': 'BondmannCommercialHub/1.0 (+https://bondmann-company.vercel.app)', ...init.headers } });
-    if (!res.ok) throw new Error('Serviço público de mapas indisponível. Seu cadastro permanece salvo. Tente novamente mais tarde.');
+    let res: Response;
+    try { res = await fetch(url, { ...init, signal: AbortSignal.timeout(25000), headers: { 'User-Agent': 'BondmannCommercialHub/1.0 (+https://bondmann-company.vercel.app)', Accept: 'application/json', ...init.headers } }); } catch { throw new ProviderError('conexao', 0); }
+    if (!res.ok) { console.error(`Map provider ${provider} [${res.status}]`); throw new ProviderError(res.status===429?'limite':res.status===406||res.status===403?'recusado':'indisponivel', res.status); }
     const text = await res.text(); if (text.length > 4000000) throw new Error('Área muito extensa. Reduza o raio da pesquisa.');
     const payload = JSON.parse(text) as Json;
     await admin.from('map_service_cache').upsert({ cache_key: key, payload, expires_at: new Date(Date.now() + ttl).toISOString() });
@@ -30,6 +31,7 @@ async function cached(admin: SupabaseClient<Database>, provider: string, url: st
   } finally { /* Atomic shared slots are never released early. */ }
 }
 
+export class ProviderError extends Error { constructor(public kind:'limite'|'recusado'|'indisponivel'|'conexao', public status:number){ super(kind==='limite'?'Limite do serviço gratuito atingido. Aguarde um minuto e tente novamente.':kind==='recusado'?'O serviço público recusou a conexão deste servidor.':kind==='conexao'?'Falha de conexão com o serviço de mapas. Verifique a internet e tente novamente.':'Serviço público de mapas indisponível no momento. Tente novamente mais tarde.'); } }
 type Geo = { lat: string; lon: string; display_name: string };
 async function geocode(admin: SupabaseClient<Database>, address: string, base: string) {
   const url = `${base.replace(/\/$/, '')}/search?format=jsonv2&limit=1&countrycodes=br&q=${encodeURIComponent(address.trim().toLowerCase())}`;
@@ -71,8 +73,17 @@ export const searchPlaces = createServerFn({ method: 'POST' }).middleware([requi
   if(!point) throw new Error('Região não encontrada. Escolha um ponto no mapa.');
   const around=`(around:${data.radiusKm*1000},${point.lat},${point.lng})`;
   const query=`[out:json][timeout:20];(${category(data.query).map(tag=>`nwr${tag}${around};`).join('')});out center tags 100;`;
-  const json=await cached(supabaseAdmin,'overpass',process.env['OVERPASS_URL']||'https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`data=${encodeURIComponent(query)}`},3600000) as unknown as {elements?:OsmElement[];remark?:string};
-  if(json.remark) throw new Error('A pesquisa excedeu o limite do serviço. Reduza a região e tente novamente.');
+  let json:{elements?:OsmElement[];remark?:string};
+  try{ json=await cached(supabaseAdmin,'overpass',process.env['OVERPASS_URL']||'https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`data=${encodeURIComponent(query)}`},3600000) as unknown as {elements?:OsmElement[];remark?:string}; }
+  catch(e){
+   if(!(e instanceof ProviderError)||e.kind==='limite')throw e;
+   // Fallback legítimo: uma única busca textual Nominatim limitada à área, respeitando o mesmo limitador global.
+   const d=data.radiusKm/111; const box=[point.lng-d,point.lat+d,point.lng+d,point.lat-d].join(',');
+   const url=`${(process.env['NOMINATIM_URL']||'https://nominatim.openstreetmap.org').replace(/\/$/,'')}/search?format=jsonv2&addressdetails=1&extratags=1&limit=40&bounded=1&countrycodes=br&viewbox=${box}&q=${encodeURIComponent(data.query.toLowerCase())}`;
+   await new Promise(r=>setTimeout(r,1200));
+   const rows=await cached(supabaseAdmin,'nominatim',url,{},3600000) as unknown as {osm_type:string;osm_id:number;lat:string;lon:string;name?:string;display_name:string;type?:string;address?:Record<string,string>;extratags?:Record<string,string>}[];
+   return rows.filter(r=>r.name).map((r):PlaceResult=>{const a=r.address??{};const t=r.extratags??{};return {placeId:`osm:${r.osm_type}:${r.osm_id}`,name:r.name??'',address:[a['road'],a['house_number']].filter(Boolean).join(', ')||r.display_name,city:a['city']??a['town']??null,neighborhood:a['suburb']??null,state:a['state']??null,phone:t['phone']??t['contact:phone']??null,website:t['website']??null,email:t['email']??null,whatsapp:t['contact:whatsapp']??null,activity:r.type??null,lat:Number(r.lat),lng:Number(r.lon),status:'OpenStreetMap via Nominatim (busca alternativa) · não verificado'};});
+  }
   return (json.elements??[]).filter(e=>e.tags?.['name']).slice(0,100).map((e):PlaceResult=>{
     const t=e.tags??{}; const position=e.center??{lat:e.lat,lon:e.lon};
     return {placeId:`osm:${e.type}:${e.id}`,name:t['name']??'',address:[t['addr:street'],t['addr:housenumber'],t['addr:city']].filter(Boolean).join(', ')||null,city:t['addr:city']??null,neighborhood:t['addr:suburb']??null,state:t['addr:state']??null,phone:t['contact:phone']??t['phone']??null,website:t['contact:website']??t['website']??null,email:t['contact:email']??t['email']??null,whatsapp:t['contact:whatsapp']??null,activity:t['industrial']??t['shop']??t['office']??t['man_made']??null,lat:position.lat??null,lng:position.lon??null,status:'Dados colaborativos OpenStreetMap · não verificados'};

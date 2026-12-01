@@ -22,4 +22,13 @@ describe('scheduled appointments take priority', () => {
 it('detects duplicate OSM identifiers or normalized name and address',()=>{
   expect(sameProspect({name:'Oficina A',address:'Rua São José 10'},{name:'OFICINA A',address:'Rua Sao Jose, 10'})).toBe(true);
   expect(sameProspect({name:'Oficina A',address:'Rua 10'},{name:'Oficina A',address:'Rua 20'})).toBe(false);
+});it('A 09h, B 11h, C and D flexible: keeps A then B and fits flexible visits only without losing appointments', () => {
+  const stops=[{id:'A',appointmentSec:32400,durationSec:1800},{id:'B',appointmentSec:39600,durationSec:1800},{id:'C',appointmentSec:null,durationSec:1800},{id:'D',appointmentSec:null,durationSec:1800}];
+  const m=[[0,900,900,600,1200],[900,0,900,300,600],[900,900,0,600,300],[600,300,600,0,600],[1200,600,300,600,0]];
+  const plan=planAppointments(stops,m,30600);
+  const order=plan.map(s=>s.id);
+  expect(order.indexOf('A')).toBeLessThan(order.indexOf('B'));
+  expect(plan.find(s=>s.id==='A')?.lateSec).toBe(0);
+  expect(plan.find(s=>s.id==='B')?.lateSec).toBe(0);
+  expect(order).toHaveLength(4);
 });

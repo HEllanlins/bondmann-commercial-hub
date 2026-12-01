@@ -1628,3 +1628,11 @@ Mapas não precisam de chave Google nem cartão. A IA continua dependendo de sua
 - No repositório existente: Settings → Secrets and variables → Actions → New repository secret. Cadastre `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` usando os respectivos valores existentes da integração do projeto; nunca use chave administrativa. Não foram cadastrados automaticamente no GitHub.
 - O workflow chama somente `keepalive_ping()`: heartbeat agregado, atualizado no máximo uma vez por hora, sem acessar dados comerciais. É preventivo, não recupera projeto pausado nem garante impedir pausa; pode manter consumo de processamento no backend. O plano/hospedagem atual é gerenciado, não se presume política do plano gratuito de outro serviço.
 - Alterações principais: `src/lib/hub/maps.functions.ts`, `route-planner.ts` e testes, `commercial-routes.tsx`, `hub-map.tsx`, formulários em `hub-ui.tsx`, integração de prospecção/relatórios, CSS Leaflet; migrações `0012` e `0013` adicionam metadados geográficos, duração/horário, plano de rota, vínculo visita/parada, eventos, cache, limiter e heartbeat.
+
+
+## Auditoria comercial (IA gratuita e prospecção)
+
+- IA: `GEMINI_API_KEY` (Google AI Studio, projeto **sem faturamento**) e opcional `GEMINI_MODEL` (padrão `gemini-3.5-flash-lite`). Sem chave, o assistente informa que está desconectado; esgotada a cota gratuita, mostra o limite e **não troca para provedor pago**. Na cota gratuita, o Google pode usar o conteúdo para melhorar produtos; o envio do contexto comercial foi autorizado pela administradora. Cadastre a mesma variável na Vercel.
+- Navegação pela IA: apenas módulos da lista permitida e com permissão do usuário verificada no servidor.
+- Prospecção: Overpass é a fonte principal; se recusar a conexão (ex.: HTTP 406 por bloqueio do servidor) ou ficar indisponível, é feita uma única busca alternativa no Nominatim limitada à área. Limite (429), falha de conexão, recusa e ausência de resultados têm mensagens distintas. Sem tentativas em rajada.
+- Visitas: editar/reagendar, cancelar, concluir com produtos de interesse e follow-up ligado à visita numa única operação. Empresas com histórico são arquivadas, não excluídas. Rotas iniciadas/finalizadas não podem ser excluídas; finalizadas não podem ser alteradas.

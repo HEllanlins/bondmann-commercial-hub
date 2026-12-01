@@ -45,7 +45,7 @@ export const askHub = createServerFn({ method: 'POST' })
     const input = [{ role: 'system', content: `${GUIDE}\n\nCONTEXTO (JSON):\n${JSON.stringify(ctx)}` }, ...data.messages];
     const apiKey = process.env['GEMINI_API_KEY'];
     if (!apiKey) throw new Error('IA desconectada. Configure GEMINI_API_KEY do Google AI Studio em projeto sem faturamento.');
-    const model = 'gemini-2.5-flash-lite';
+    const model = process.env['GEMINI_MODEL'] || 'gemini-3.5-flash-lite';
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: input[0]?.content ?? GUIDE }] },
