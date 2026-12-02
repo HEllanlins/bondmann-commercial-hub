@@ -67,5 +67,5 @@ export const askHub = createServerFn({ method: 'POST' })
     const allowed:Record<string,string>={'Dashboard':'dashboard','Prospecção':'prospeccao','Empresas':'clientes','Rotas':'rotas','CRM':'crm','Visitas':'visitas','Follow-ups':'followups','Produtos':'catalogo','Relatórios':'relatorios','Assistente IA':'ia'};
     let action:string|null=null;
     if(requested==='Configurações')action=requested;else if(requested&&allowed[requested]){const permission=await sb.rpc('can_use_feature',{_key:allowed[requested]});if(permission.data)action=requested;}
-    return { content: text.replace(/\[\[abrir:[^\]]+\]\]/g, '').trim(), action };
+    return { content: text.replace(/\*\*/g, '').replace(/\[\[abrir:[^\]]+\]\]/g, '').trim(), action };
   });
