@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
@@ -170,7 +170,9 @@ const MODULES = ['Dashboard', 'Prospecção', 'Empresas', 'Rotas', 'CRM', 'Visit
 export function HubAssistant() {
   const ask = useServerFn(askHub); const navigate = useNavigate();
   const [messages, setMessages] = useState<ChatMsg[]>([]); const [text, setText] = useState(''); const [loading, setLoading] = useState(false); const [error, setError] = useState<string | null>(null);
-  const suggestions = ['Qual minha próxima visita?', 'Tenho algum follow-up atrasado?', 'Quais são meus leads?', 'Mostre empresas que ainda não visitei.', 'Quais produtos estão relacionados ao segmento Metalurgia?', 'Como faço para criar uma rota?'];
+  const suggestions = ['Qual minha próxima visita?', 'Tenho algum follow-up atrasado?', 'Quais são meus leads?', 'Mostre empresas que ainda não visitei.', 'Quais produtos estão relacionados ao segmento Metalurgia?', 'Como faço para criar uma rota?', 'Como cadastrar um novo cliente?'];
+  const [allowedMods, setAllowedMods] = useState<string[]>([]);
+  useEffect(() => { const keys: Record<string, string> = { Dashboard: 'dashboard', 'Prospecção': 'prospeccao', Empresas: 'clientes', Rotas: 'rotas', CRM: 'crm', Visitas: 'visitas', 'Follow-ups': 'followups', Produtos: 'catalogo', 'Relatórios': 'relatorios' }; void Promise.all(Object.entries(keys).map(async ([m, k]) => (await supabase.rpc('can_use_feature', { _key: k })).data ? m : null)).then(r => setAllowedMods([...r.filter((x): x is string => !!x), 'Configurações'])); }, []);
   async function send(v: string) {
     if (!v.trim() || loading) return; const next: ChatMsg[] = [...messages, { role: 'user', content: v.trim() }]; setMessages(next); setText(''); setLoading(true); setError(null);
     try { const r = await ask({ data: { messages: next.map(m => ({ role: m.role, content: m.content })) } }); setMessages([...next, { role: 'assistant', content: r.content, action: r.action && MODULES.includes(r.action) ? r.action : null }]); }
@@ -178,6 +180,7 @@ export function HubAssistant() {
   }
   return <div className="mt-6 max-w-3xl overflow-hidden rounded-md border border-border bg-card">
     <div className="flex items-center gap-3 border-b border-border p-4"><Sparkles className="size-5 text-aqua" /><div><h2 className="font-bold">Assistente Bondmann</h2><p className="text-xs text-steel">Responde com base nos dados que você pode ver na plataforma.</p></div></div>
+    <div className="flex flex-wrap gap-2 border-b border-border p-3">{allowedMods.map(m => <Button key={m} size="sm" variant="outline" onClick={() => void navigate({ to: '/painel', search: { modulo: m } })}>{m}</Button>)}</div>
     <div className="flex h-[55vh] flex-col gap-3 overflow-y-auto p-4" aria-live="polite">{messages.length === 0 ? <div className="my-auto"><p className="text-sm text-steel">Pergunte sobre empresas, visitas, follow-ups, CRM, produtos ou como usar o sistema.</p><div className="mt-4 flex flex-wrap gap-2">{suggestions.map(s => <Button key={s} variant="outline" size="sm" className="h-auto whitespace-normal py-2 text-left" onClick={() => void send(s)}>{s}</Button>)}</div></div> : messages.map((m, i) => <div key={i} className={`max-w-[88%] whitespace-pre-wrap rounded-md px-4 py-3 text-sm ${m.role === 'user' ? 'ml-auto bg-secondary' : 'bg-muted'}`}>{m.content}{m.action ? <div className="mt-2"><Button size="sm" variant="outline" onClick={() => void navigate({ to: '/painel', search: { modulo: m.action! } })}>Abrir {m.action}</Button></div> : null}</div>)}{loading ? <p className="text-sm text-steel">Consultando seus dados…</p> : null}{error ? <p className="text-sm text-destructive">{error}</p> : null}</div>
     <form onSubmit={e => { e.preventDefault(); void send(text); }} className="flex gap-2 border-t border-border p-3"><Input aria-label="Mensagem para o assistente" value={text} onChange={e => setText(e.target.value)} placeholder="Escreva sua pergunta" /><Button type="submit" size="icon" aria-label="Enviar" disabled={loading || !text.trim()} className="size-12"><Send /></Button></form>
   </div>;

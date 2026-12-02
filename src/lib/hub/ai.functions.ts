@@ -61,7 +61,9 @@ export const askHub = createServerFn({ method: 'POST' })
     const text = response.candidates?.[0]?.content?.parts?.map(p => p.text ?? '').join('') ?? '';
     if (!text.trim()) throw new Error('Gemini não retornou resposta. Verifique a solicitação e a cota no AI Studio.');
     const m = text.match(/\[\[abrir:([^\]]+)\]\]/);
-    const requested=m?.[1]?.trim();
+    const last=(data.messages.filter(x=>x.role==='user').pop()?.content??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const intents:[RegExp,string][]=[[/(cadastr|novo|nova|adicionar).*(cliente|empresa)|(cliente|empresa).*(cadastr|novo)/,'Empresas'],[/rota|roteiro|percurso/,'Rotas'],[/follow|retorno|lembrete/,'Follow-ups'],[/visita|agendar/,'Visitas'],[/lead|negocia|oportunidade|funil|crm/,'CRM'],[/prospec|encontrar empresa|buscar empresa/,'Prospecção'],[/produto|catalogo/,'Produtos'],[/relatorio/,'Relatórios'],[/configura|tema|perfil/,'Configurações']];
+    const requested=m?.[1]?.trim()||intents.find(([r])=>r.test(last))?.[1];
     const allowed:Record<string,string>={'Dashboard':'dashboard','Prospecção':'prospeccao','Empresas':'clientes','Rotas':'rotas','CRM':'crm','Visitas':'visitas','Follow-ups':'followups','Produtos':'catalogo','Relatórios':'relatorios','Assistente IA':'ia'};
     let action:string|null=null;
     if(requested==='Configurações')action=requested;else if(requested&&allowed[requested]){const permission=await sb.rpc('can_use_feature',{_key:allowed[requested]});if(permission.data)action=requested;}
