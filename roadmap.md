@@ -1,3 +1,7 @@
+- [x] Pedido atual: conexão do assistente verificada com Gemini gratuito; erros preservam perguntas e contexto distingue visitas futuras de atrasadas.
+- [x] Pedido atual: navegação mobile com barra inferior, menu de módulos e conversa adaptada; desktop preservado.
+- [x] Pedido atual: assistente autenticado, ação Abrir Empresas, mobile claro/escuro, tablet e desktop verificados com conta temporária.
+- [ ] Pedido atual: conexão no PWA publicado da Vercel — depende de GEMINI_API_KEY na Vercel e novo deploy; instruções em docs/ia-vercel.md.
 - [x] Corrigir contraste dos temas e disponibilizar seletor no site público.
 - [x] Auditoria atual: corrigir prospecção, cadastro seguro, visitas editáveis, follow-up vinculado e histórico.
 - [x] Auditoria atual: persistência atômica de rotas, proteção do histórico, GPS e marcadores distintos.

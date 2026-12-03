@@ -196,3 +196,21 @@
 .bond-map-popup { color: var(--foreground); }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card); }
 .leaflet-container { font-family: var(--font-sans); }
+
+.hub-assistant { height: 650px; max-height: 80dvh; }
+@media (max-width: 1023px) {
+  .app-header { padding-top: env(safe-area-inset-top); }
+  .app-main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  .app-menu { padding-top: calc(20px + env(safe-area-inset-top)); padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .app-bottom-nav { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .app-shell[data-module="Assistente IA"] .app-main { padding: 0; }
+  .app-shell[data-module="Assistente IA"] .portal-heading { display: none; }
+  .app-shell[data-module="Assistente IA"] .hub-assistant {
+    width: 100%; max-width: none; max-height: none; border: 0; border-radius: 0;
+    height: calc(var(--app-viewport-height, 100dvh) - 136px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  html[data-keyboard="open"] .app-shell[data-module="Assistente IA"] .app-bottom-nav { display: none; }
+  html[data-keyboard="open"] .app-shell[data-module="Assistente IA"] .hub-assistant {
+    height: calc(var(--app-viewport-height, 100dvh) - 64px - env(safe-area-inset-top));
+  }
+}

@@ -9,8 +9,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
         glass: "glass-strong text-foreground hover:bg-card/85",
         signal: "bg-bond text-accent-foreground shadow-lg shadow-bond/25 hover:brightness-105",
         outline: "border border-border bg-transparent text-foreground hover:bg-secondary",
@@ -24,6 +23,7 @@ export const buttonVariants = cva(
         sm: "h-9 rounded-xl px-3.5 text-[13px]",
         lg: "h-12 px-6 text-base",
         icon: "size-10",
+        "icon-sm": "size-8",
       },
       block: { true: "w-full", false: "" },
     },
@@ -32,8 +32,7 @@ export const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 

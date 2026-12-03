@@ -24,3 +24,5 @@
 - Subscriptions, trials, teams and per-feature gating run through commercial_action/can_use_feature/can_view_owner RPCs so plan rules are enforced in RLS, not only in menus.
 - Stripe billing uses the user's own Stripe key via fetch helpers in src/lib/billing (server-only); access is granted only by the signature-verified, idempotent webhook at /api/public/stripe-webhook, never by the checkout return page.
 - Visit results and route-plan saves run through invoker-rights RPCs (save_visit_result, save_route_plan) so CRM, follow-up and stop order commit atomically under RLS; companies with history are archived, and started/finished routes cannot be deleted or edited.
+- Authenticated mobile navigation uses AppShell with route-derived active tabs and safe-area spacing; desktop keeps its sidebar so both views use the same authorized modules.
+- The Hub chat uses AI Elements primitives with session-only message parts and full conversation history; recoverable configuration/data failures preserve the question without duplicating it on retry.
