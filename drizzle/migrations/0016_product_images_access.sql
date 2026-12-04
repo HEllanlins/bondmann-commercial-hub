@@ -1,0 +1,4 @@
+CREATE POLICY product_images_staff_read ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'product-images' AND public.is_staff((select auth.uid())));
+CREATE POLICY product_images_published_read ON storage.objects FOR SELECT TO anon, authenticated USING (bucket_id = 'product-images' AND EXISTS (SELECT 1 FROM public.products p WHERE p.is_published AND p.image_url = 'storage:product-images/' || storage.objects.name));
+CREATE POLICY product_images_staff_insert ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'product-images' AND public.is_staff((select auth.uid())) AND (storage.foldername(name))[1] = (select auth.uid())::text);
+CREATE POLICY product_images_staff_delete ON storage.objects FOR DELETE TO authenticated USING (bucket_id = 'product-images' AND public.is_staff((select auth.uid())));

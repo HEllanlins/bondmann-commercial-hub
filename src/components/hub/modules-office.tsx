@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
-import { Bell, Check, Plus, Send, Sparkles, X } from 'lucide-react';
+import { Bell, Check, Plus, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { ProductImage } from './product-image';
+import { ProductPhotoField } from './product-photo-field';
+import { PRODUCT_IMAGE_BUCKET, PRODUCT_IMAGE_PREFIX, productImagePath, validateProductImage } from '@/lib/hub/product-images';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Field, Input, Textarea } from '@/components/bond/field';
@@ -70,33 +73,69 @@ export function FollowUps() {
 }
 
 export function Produtos() {
+  const { role } = useAuth();
+  const [deleting, setDeleting] = useState<Product | null>(null); const [saving, setSaving] = useState(false);
   const { data: products = [] } = useProducts(); const { data: segments = [] } = useSegments(); const inv = useInvalidateHub();
   const [edit, setEdit] = useState<Product | 'new' | null>(null); const [view, setView] = useState<Product | null>(null); const [q, setQ] = useState(''); const [seg, setSeg] = useState('');
   const list = products.filter(p => (!seg || p.segment_id === seg) && (!q || `${p.name} ${p.code ?? ''} ${p.category ?? ''}`.toLowerCase().includes(q.toLowerCase())));
   async function save(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault(); const f = new FormData(e.currentTarget); const v = (k: string) => String(f.get(k) ?? '').trim() || null;
+    e.preventDefault(); if (saving || !edit) return;
+    const f = new FormData(e.currentTarget); const v = (k: string) => String(f.get(k) ?? '').trim() || null;
+    const photo = f.get('photo'); let uploaded: string | null = null; const previousImage = edit === 'new' ? null : edit.image_url;
+    setSaving(true);
+    try {
+    if (photo instanceof File && photo.size) {
+      const error = validateProductImage(photo); if (error) throw new Error(error);
+      const extension = photo.type === 'image/jpeg' ? 'jpg' : photo.type === 'image/png' ? 'png' : 'webp';
+      const path = `${await myId()}/${crypto.randomUUID()}.${extension}`;
+      const result = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).upload(path, photo, { contentType: photo.type, upsert: false });
+      if (result.error) throw new Error('Não foi possível enviar a foto. Tente novamente.');
+      uploaded = path; f.set('image_url', PRODUCT_IMAGE_PREFIX + path);
+    }
     const row = { name: v('name') ?? '', code: v('code'), category: v('category'), description: v('description'), segment_id: v('segment_id'), availability: v('availability') ?? 'sob_consulta', technical_info: v('technical_info'), notes: v('notes'), image_url: v('image_url'), features: (v('features') ?? '').split('\n').map(s => s.trim()).filter(Boolean), status: v('status') ?? 'ativo', is_published: f.get('is_published') === 'on' };
-    const r = edit === 'new' ? await supabase.from('products').insert(row) : await supabase.from('products').update({ ...row, updated_at: new Date().toISOString() }).eq('id', (edit as Product).id);
-    if (r.error) return void toast.error(r.error.message); toast.success('Produto salvo.'); setEdit(null); await inv();
+    const r = edit === 'new' ? await supabase.from('products').insert(row).select('id').single() : await supabase.from('products').update({ ...row, updated_at: new Date().toISOString() }).eq('id', edit.id).select('id').single();
+    if (r.error) throw new Error(r.error.message);
+    uploaded = null;
+    if (previousImage !== row.image_url) await cleanPhoto(previousImage);
+    toast.success('Produto salvo.'); setEdit(null); await inv();
+    } catch (error) { if (uploaded) await supabase.storage.from(PRODUCT_IMAGE_BUCKET).remove([uploaded]); toast.error(error instanceof Error ? error.message : 'Não foi possível salvar o produto.'); }
+    finally { setSaving(false); }
+  }
+  async function cleanPhoto(value: string | null) {
+    const path = productImagePath(value); if (!path || !value) return;
+    const references = await supabase.from('products').select('id').eq('image_url', value).limit(1);
+    if (references.error || references.data?.length) return;
+    const result = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).remove([path]);
+    if (result.error) toast.warning('Produto atualizado, mas a foto antiga não pôde ser removida.');
+  }
+  async function removeProduct() {
+    if (!deleting || saving || role !== 'admin') return;
+    setSaving(true);
+    try {
+      const result = await supabase.from('products').delete().eq('id', deleting.id).select('id').single();
+      if (result.error) { toast.error(result.error.code === '23503' ? 'Este produto possui solicitações de clientes. Desative-o para preservar o histórico.' : 'Não foi possível excluir o produto. Verifique sua permissão e tente novamente.'); return; }
+      await cleanPhoto(deleting.image_url); setDeleting(null); toast.success('Produto excluído.'); await inv();
+    } finally { setSaving(false); }
   }
   async function quick(p: Product, patch: Partial<Product>) { const { error } = await supabase.from('products').update(patch).eq('id', p.id); if (error) toast.error(error.message); await inv(); }
   const cur = edit && edit !== 'new' ? edit : null;
   return <div className="mt-6">
     <div className="grid gap-3 md:grid-cols-[2fr_1fr_auto]"><Input placeholder="Buscar produto, código ou categoria" value={q} onChange={e => setQ(e.target.value)} /><Select value={seg} onChange={e => setSeg(e.target.value)}><option value="">Todos os segmentos</option>{segments.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select><Button className="h-12" onClick={() => setEdit('new')}><Plus /> Adicionar produto</Button></div>
     <p className="mt-2 text-xs text-steel">Disponibilidade é controle interno; não há integração com estoque em tempo real.</p>
-    <div className="mt-4">{list.length === 0 ? <Empty>{products.length ? 'Nenhum produto encontrado.' : 'Nenhum produto cadastrado ainda. Adicione os produtos do catálogo Bondmann.'}</Empty> : <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{list.map(p => <Card key={p.id}><div className="flex items-start justify-between gap-2"><div><p className="font-bold">{p.name}</p><p className="text-xs text-steel">{p.code ?? 'sem código'} · {p.category ?? 'sem categoria'} · {segments.find(s => s.id === p.segment_id)?.name ?? 'sem segmento'}</p></div><Pill tone={p.status === 'ativo' ? 'ok' : 'default'}>{p.status === 'ativo' ? 'Ativo' : 'Inativo'}</Pill></div>
-      <div className="mt-3 flex flex-wrap items-center gap-2"><Select value={p.availability} onChange={e => void quick(p, { availability: e.target.value })} className="h-9 w-40 text-xs" aria-label="Disponibilidade">{Object.entries(AVAILABILITY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select><Button size="sm" variant="outline" onClick={() => setView(p)}>Ver</Button><Button size="sm" variant="outline" onClick={() => setEdit(p)}>Editar</Button><Button size="sm" variant="ghost" onClick={() => void quick(p, { status: p.status === 'ativo' ? 'inativo' : 'ativo' })}>{p.status === 'ativo' ? 'Desativar' : 'Ativar'}</Button></div></Card>)}</div>}</div>
-    <Modal open={Boolean(edit)} onOpenChange={v => !v && setEdit(null)} title={cur ? 'Editar produto' : 'Adicionar produto'}><form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
+    <div className="mt-4">{list.length === 0 ? <Empty>{products.length ? 'Nenhum produto encontrado.' : 'Nenhum produto cadastrado ainda. Adicione os produtos do catálogo Bondmann.'}</Empty> : <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{list.map(p => <Card key={p.id}>{p.image_url ? <div className="mb-3 h-48 overflow-hidden rounded-md bg-secondary"><ProductImage value={p.image_url} name={p.name} className="h-full w-full object-contain" /></div> : null}<div className="flex items-start justify-between gap-2"><div><p className="font-bold">{p.name}</p><p className="text-xs text-steel">{p.code ?? 'sem código'} · {p.category ?? 'sem categoria'} · {segments.find(s => s.id === p.segment_id)?.name ?? 'sem segmento'}</p></div><Pill tone={p.status === 'ativo' ? 'ok' : 'default'}>{p.status === 'ativo' ? 'Ativo' : 'Inativo'}</Pill></div>
+      <div className="mt-3 flex flex-wrap items-center gap-2"><Select value={p.availability} onChange={e => void quick(p, { availability: e.target.value })} className="h-9 w-40 text-xs" aria-label="Disponibilidade">{Object.entries(AVAILABILITY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select><Button size="sm" variant="outline" onClick={() => setView(p)}>Ver</Button><Button size="sm" variant="outline" onClick={() => setEdit(p)}>Editar</Button><Button size="sm" variant="ghost" onClick={() => void quick(p, { status: p.status === 'ativo' ? 'inativo' : 'ativo' })}>{p.status === 'ativo' ? 'Desativar' : 'Ativar'}</Button>{role === 'admin' ? <Button size="icon-sm" variant="ghost" className="text-destructive" title="Excluir produto" aria-label={`Excluir ${p.name}`} onClick={() => setDeleting(p)}><Trash2 /></Button> : null}</div></Card>)}</div>}</div>
+    <Modal open={Boolean(edit)} onOpenChange={v => !v && !saving && setEdit(null)} title={cur ? 'Editar produto' : 'Adicionar produto'}><form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
       <Field label="Nome *"><Input name="name" required defaultValue={cur?.name ?? ''} /></Field><Field label="Código"><Input name="code" defaultValue={cur?.code ?? ''} /></Field>
       <Field label="Categoria"><Input name="category" defaultValue={cur?.category ?? ''} /></Field><Field label="Segmento"><Select name="segment_id" defaultValue={cur?.segment_id ?? ''}><option value="">Nenhum</option>{segments.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
       <Field label="Disponibilidade"><Select name="availability" defaultValue={cur?.availability ?? 'sob_consulta'}>{Object.entries(AVAILABILITY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field><Field label="Status"><Select name="status" defaultValue={cur?.status ?? 'ativo'}><option value="ativo">Ativo</option><option value="inativo">Inativo</option></Select></Field>
       <div className="sm:col-span-2"><Field label="Descrição"><Textarea name="description" defaultValue={cur?.description ?? ''} /></Field></div>
       <div className="sm:col-span-2"><Field label="Aplicações (uma por linha)"><Textarea name="features" defaultValue={cur?.features.join('\n') ?? ''} /></Field></div>
       <div className="sm:col-span-2"><Field label="Informações técnicas" hint="Preencha apenas com dados oficiais da ficha técnica."><Textarea name="technical_info" defaultValue={cur?.technical_info ?? ''} /></Field></div>
-      <Field label="Imagem (URL)"><Input name="image_url" defaultValue={cur?.image_url ?? ''} /></Field><Field label="Observações"><Input name="notes" defaultValue={cur?.notes ?? ''} /></Field>
+      <ProductPhotoField key={cur?.id ?? 'new'} initialValue={cur?.image_url ?? null} /><Field label="Observações"><Input name="notes" defaultValue={cur?.notes ?? ''} /></Field>
       <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="is_published" defaultChecked={cur?.is_published ?? false} /> Publicar no catálogo público</label>
-      <Button type="submit" className="sm:col-span-2">Salvar produto</Button></form></Modal>
-    <Modal open={Boolean(view)} onOpenChange={v => !v && setView(null)} title={view?.name ?? ''}>{view ? <div className="space-y-2 text-sm">{view.image_url ? <img src={view.image_url} alt={view.name} className="max-h-48 rounded-md" /> : null}<p><b>Código:</b> {view.code ?? '—'} · <b>Categoria:</b> {view.category ?? '—'}</p><p><b>Disponibilidade:</b> {AVAILABILITY[view.availability]}</p><p>{view.description ?? 'Sem descrição cadastrada.'}</p>{view.features.length ? <p><b>Aplicações:</b> {view.features.join(', ')}</p> : null}<p><b>Informações técnicas:</b> {view.technical_info ?? 'não cadastradas'}</p>{view.notes ? <p><b>Obs.:</b> {view.notes}</p> : null}</div> : null}</Modal>
+      <Button type="submit" disabled={saving} className="sm:col-span-2">{saving ? 'Salvando…' : 'Salvar produto'}</Button></form></Modal>
+    <Modal open={Boolean(deleting)} onOpenChange={v => !v && !saving && setDeleting(null)} title="Excluir produto"><p className="text-sm text-steel">Excluir “{deleting?.name}” permanentemente? Essa ação não pode ser desfeita. Produtos com solicitações de clientes devem ser desativados para preservar o histórico.</p><div className="mt-5 flex justify-end gap-2"><Button variant="outline" disabled={saving} onClick={() => setDeleting(null)}>Cancelar</Button><Button variant="destructive" disabled={saving} onClick={() => void removeProduct()}><Trash2 />{saving ? 'Excluindo…' : 'Excluir produto'}</Button></div></Modal>
+    <Modal open={Boolean(view)} onOpenChange={v => !v && setView(null)} title={view?.name ?? ''}>{view ? <div className="space-y-2 text-sm">{view.image_url ? <ProductImage value={view.image_url} name={view.name} className="max-h-48 w-full rounded-md object-contain" /> : null}<p><b>Código:</b> {view.code ?? '—'} · <b>Categoria:</b> {view.category ?? '—'}</p><p><b>Disponibilidade:</b> {AVAILABILITY[view.availability]}</p><p>{view.description ?? 'Sem descrição cadastrada.'}</p>{view.features.length ? <p><b>Aplicações:</b> {view.features.join(', ')}</p> : null}<p><b>Informações técnicas:</b> {view.technical_info ?? 'não cadastradas'}</p>{view.notes ? <p><b>Obs.:</b> {view.notes}</p> : null}</div> : null}</Modal>
   </div>;
 }
 

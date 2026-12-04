@@ -1,3 +1,4 @@
+- [ ] Produtos: excluir com confirmação e enviar foto para exibição no catálogo; validar com produto DEMO e remover o teste.
 - [x] Pedido atual: conexão do assistente verificada com Gemini gratuito; erros preservam perguntas e contexto distingue visitas futuras de atrasadas.
 - [x] Pedido atual: navegação mobile com barra inferior, menu de módulos e conversa adaptada; desktop preservado.
 - [x] Pedido atual: assistente autenticado, ação Abrir Empresas, mobile claro/escuro, tablet e desktop verificados com conta temporária.
