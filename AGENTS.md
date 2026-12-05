@@ -26,4 +26,4 @@
 - Visit results and route-plan saves run through invoker-rights RPCs (save_visit_result, save_route_plan) so CRM, follow-up and stop order commit atomically under RLS; companies with history are archived, and started/finished routes cannot be deleted or edited.
 - Authenticated mobile navigation uses AppShell with route-derived active tabs and safe-area spacing; desktop keeps its sidebar so both views use the same authorized modules.
 - The Hub chat uses AI Elements primitives with session-only message parts and full conversation history; recoverable configuration/data failures preserve the question without duplicating it on retry.
-- Product photos use a private Storage bucket and stable storage references resolved by ProductImage; published-product read policies allow catalog viewing without exposing unpublished photos, while product deletion retains the existing admin-only RLS.
+- Product photos use private Storage with staff-only direct access; public viewers receive five-minute links only after a server function verifies the exact photo belongs to a published product under anonymous RLS, preserving catalog viewing without bucket access.

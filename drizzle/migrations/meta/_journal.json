@@ -120,6 +120,13 @@
       "when": 1796407252585,
       "tag": "0016_product_images_access",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796490069985,
+      "tag": "0017_selected_catalog_security_rules",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+- [x] Segurança selecionada: leituras de aplicações, recursos e vínculos restritas; fotos por links temporários verificados. Nove testes e fluxo real passaram; nova análise não detecta os quatro problemas. Achado fora da seleção preservado.
 - [x] Produtos: exclusão com confirmação e envio de foto; cadastro, persistência, foto no catálogo sem sessão e exclusão testados com produto DEMO removido.
 - [x] Pedido atual: conexão do assistente verificada com Gemini gratuito; erros preservam perguntas e contexto distingue visitas futuras de atrasadas.
 - [x] Pedido atual: navegação mobile com barra inferior, menu de módulos e conversa adaptada; desktop preservado.
