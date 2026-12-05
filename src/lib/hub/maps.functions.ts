@@ -26,6 +26,7 @@ async function cached(admin: SupabaseClient<Database>, provider: string, url: st
     if (!res.ok) { console.error(`Map provider ${provider} [${res.status}]`); throw new ProviderError(res.status===429?'limite':res.status===406||res.status===403?'recusado':'indisponivel', res.status); }
     const text = await res.text(); if (text.length > 4000000) throw new Error('Área muito extensa. Reduza o raio da pesquisa.');
     const payload = JSON.parse(text) as Json;
+    if (payload === null) throw new ProviderError('indisponivel', res.status);
     await admin.from('map_service_cache').upsert({ cache_key: key, payload, expires_at: new Date(Date.now() + ttl).toISOString() });
     return payload;
   } finally { /* Atomic shared slots are never released early. */ }
