@@ -1,5 +1,6 @@
 - [ ] Refinamento atual: corrigir exclusão de produtos e implementar arquivamento/restauração preservando histórico.
-- [ ] Refinamento atual: concluir gerenciamento de imagens de produtos e validar isolamento conforme o modelo de catálogo confirmado.
+- [ ] Refinamento atual: separar catálogo, produtos e imagens por empresa, mantendo o catálogo institucional global da Bondmann.
+- [ ] Refinamento atual: concluir gerenciamento de imagens de produtos e validar que uma empresa não acesse produtos ou fotos de outra.
 - [ ] Refinamento atual: criar Personalização do Site para imagens institucionais, exclusiva do administrador global.
 - [ ] Refinamento atual: adicionar Aparência e Personalização com paletas, cor principal e persistência individual.
 - [ ] Refinamento atual: melhorar navbar persistente, larguras, hierarquia, transições e responsividade sem reconstruir.
