@@ -1,3 +1,11 @@
+- [ ] Refinamento atual: corrigir exclusão de produtos e implementar arquivamento/restauração preservando histórico.
+- [ ] Refinamento atual: concluir gerenciamento de imagens de produtos e validar isolamento conforme o modelo de catálogo confirmado.
+- [ ] Refinamento atual: criar Personalização do Site para imagens institucionais, exclusiva do administrador global.
+- [ ] Refinamento atual: adicionar Aparência e Personalização com paletas, cor principal e persistência individual.
+- [ ] Refinamento atual: melhorar navbar persistente, larguras, hierarquia, transições e responsividade sem reconstruir.
+- [ ] Refinamento atual: eliminar piscada da Área Restrita e reorganizar seus módulos por categorias.
+- [ ] Refinamento atual: criar navegação contextual e retorno claro entre Administração, Hub e demais áreas autorizadas.
+- [ ] Refinamento atual: testar operações reais, persistência, permissões, desktop/mobile e remover dados DEMO.
 - [x] Segurança selecionada: leituras de aplicações, recursos e vínculos restritas; fotos por links temporários verificados. Nove testes e fluxo real passaram; nova análise não detecta os quatro problemas. Achado fora da seleção preservado.
 - [x] Produtos: exclusão com confirmação e envio de foto; cadastro, persistência, foto no catálogo sem sessão e exclusão testados com produto DEMO removido.
 - [x] Pedido atual: conexão do assistente verificada com Gemini gratuito; erros preservam perguntas e contexto distingue visitas futuras de atrasadas.
