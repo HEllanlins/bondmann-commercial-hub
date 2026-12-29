@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: '23 1,9,17 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/supabase-keepalive.yml', '.env']
 permissions:
   contents: read
 concurrency:
@@ -11,16 +14,53 @@ concurrency:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
-      - name: Check heartbeat
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .env
+          sparse-checkout-cone-mode: false
+      - name: Check database availability
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          set -euo pipefail
-          test -n "$SUPABASE_URL" && test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo 'Configure the two repository secrets.'; exit 1; }
-          status=$(curl --silent --show-error --max-time 25 --output /tmp/heartbeat.json --write-out '%{http_code}' --request POST "${SUPABASE_URL%/}/rest/v1/rpc/keepalive_ping" --header "apikey: $SUPABASE_PUBLISHABLE_KEY" --header 'Content-Type: application/json' --data '{}')
-          if [ "$status" != '200' ]; then echo "Heartbeat failed: HTTP $status"; exit 1; fi
-          python3 -c 'import json; assert json.load(open("/tmp/heartbeat.json")).get("ok") is True'
-          echo 'Heartbeat OK (no commercial data accessed).'
+          python3 - <<'PY'
+          import json, os, pathlib, re, sys, time, urllib.request, urllib.error
+          url = os.getenv('SUPABASE_URL', '').rstrip('/')
+          key = os.getenv('SUPABASE_PUBLISHABLE_KEY', '')
+          if not (url or key):
+              # Only the two public client settings. Never execute the .env file.
+              config = {}
+              for line in pathlib.Path('.env').read_text().splitlines():
+                  name, _, value = line.partition('=')
+                  if name in ('VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY'):
+                      config[name] = value.strip().strip(chr(34)).strip(chr(39))
+              url = config.get('VITE_SUPABASE_URL', '').rstrip('/')
+              key = config.get('VITE_SUPABASE_PUBLISHABLE_KEY', '')
+          if not re.fullmatch(r'https://(?:[a-z0-9]+\.supabase\.co|c--043270a0-e364-4cfc-b2af-291531194d0d-prod\.lovable\.cloud)',url) or not re.fullmatch(r'sb_publishable_[A-Za-z0-9_-]+',key):
+              sys.exit('::error::Invalid project URL or publishable key. Configure both settings together.')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args): return None
+          client = urllib.request.build_opener(NoRedirect)
+          request = urllib.request.Request(url + '/rest/v1/rpc/keepalive_ping', data=b'{}',
+              headers={'apikey':key, 'Content-Type':'application/json', 'User-Agent':'Bondmann-Health/1.0'})
+          for attempt in range(3):
+              try:
+                  with client.open(request, timeout=18) as response:
+                      body = json.loads(response.read(2048))
+                      if response.status != 200 or not isinstance(body,dict) or body.get('ok') is not True:
+                          sys.exit('::error::Unexpected database response.')
+                  print('Database OK. No customer records read.')
+                  break
+              except urllib.error.HTTPError as err:
+                  reason = {401:'check public key',403:'check RPC permissions',404:'check RPC installation',530:'check Lovable Cloud project and DNS'}.get(err.code,'check service availability')
+                  issue = f'HTTP {err.code} - {reason}'
+                  if err.code < 500: sys.exit('::error::' + issue)
+              except (OSError,ValueError):
+                  issue = 'Network error, timeout or malformed JSON'
+              if attempt == 2: sys.exit('::error::' + issue)
+              print('::warning::' + issue)
+              time.sleep(10 * (attempt+1))
+          PY
